@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Music Light Controller</title>
+    <style>
+        body {
+            background: #0f0f0f;
+            color: white;
+            font-family: Arial;
+            text-align: center;
+        }
+
+        button {
+            padding: 14px;
+            margin: 7px;
+            font-size: 17px;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            background: #222;
+            color: white;
+        }
+
+        button.active {
+            background: #00ff99;
+            color: black;
+        }
+
+        .bar-bg {
+            width: 80%;
+            height: 30px;
+            background: #333;
+            margin: auto;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .bar {
+            height: 30px;
+            width: 0%;
+            transition: width 0.08s linear;
+        }
+
+        input {
+            width: 70%;
+        }
+
+        .card {
+            background: #181818;
+            margin: 20px auto;
+            padding: 20px;
+            width: 85%;
+            border-radius: 15px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🎵 Music Light Controller</h1>
+
+    <div class="card">
+        <h2 id="mood">Mood: raw</h2>
+
+        {% for mood in moods %}
+            <button id="btn-{{ mood }}" onclick="setMood('{{ mood }}')">{{ mood }}</button>
+        {% endfor %}
+
+        <br><br>
+        <button onclick="testRed()" style="background:red;">TEST RED</button>
+    </div>
+
+    <div class="card">
+        <h2>Controls</h2>
+
+        <p>Brightness: <span id="brightnessText">100</span>%</p>
+        <input type="range" min="0" max="100" value="100" oninput="setBrightness(this.value)">
+
+        <p>Sensitivity: <span id="sensitivityText">100</span>%</p>
+        <input type="range" min="10" max="300" value="100" oninput="setSensitivity(this.value)">
+    </div>
+
+    <div class="card">
+        <h2>Visualizer</h2>
+
+        <p>Bass</p>
+        <div class="bar-bg">
+            <div id="bass" class="bar" style="background:red;"></div>
+        </div>
+
+        <p>Mid</p>
+        <div class="bar-bg">
+            <div id="mid" class="bar" style="background:lime;"></div>
+        </div>
+
+        <p>Treble</p>
+        <div class="bar-bg">
+            <div id="treble" class="bar" style="background:deepskyblue;"></div>
+        </div>
+
+        <h2 id="rgb">RGB: 0,0,0</h2>
+    </div>
+
+<script>
+async function setMood(mood) {
+    await fetch("/set_mood?mood=" + mood);
+}
+
+async function setBrightness(value) {
+    document.getElementById("brightnessText").innerText = value;
+    await fetch("/control?brightness=" + value);
+}
+
+async function setSensitivity(value) {
+    document.getElementById("sensitivityText").innerText = value;
+    await fetch("/control?sensitivity=" + value);
+}
+
+async function testRed() {
+    await fetch("/test");
+}
+
+async function update() {
+    const res = await fetch("/data");
+    const d = await res.json();
+
+    document.getElementById("bass").style.width = (d.bass / 255 * 100) + "%";
+    document.getElementById("mid").style.width = (d.mid / 255 * 100) + "%";
+    document.getElementById("treble").style.width = (d.treble / 255 * 100) + "%";
+
+    document.getElementById("mood").innerText = "Mood: " + d.mood;
+    document.getElementById("rgb").innerText = "RGB: " + d.r + "," + d.g + "," + d.b;
+
+    document.querySelectorAll("button").forEach(btn => btn.classList.remove("active"));
+    const active = document.getElementById("btn-" + d.mood);
+    if (active) active.classList.add("active");
+}
+
+setInterval(update, 100);
+</script>
+
+</body>
+</html>

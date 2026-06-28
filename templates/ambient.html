@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ambient Light</title>
+    <style>
+        body {
+            background:#0f0f0f;
+            color:white;
+            font-family:Arial;
+            text-align:center;
+        }
+
+        button {
+            padding:15px;
+            margin:10px;
+            font-size:18px;
+            border-radius:10px;
+            border:none;
+        }
+
+        .colorbox {
+            width:120px;
+            height:120px;
+            display:inline-block;
+            margin:20px;
+            border-radius:20px;
+            background:black;
+        }
+
+        input {
+            width:70%;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🎬 Ambient Light Mode</h1>
+
+    <button onclick="setAmbient()">Enable Ambient</button>
+    <button onclick="location.href='/'">Back to Music Mode</button>
+
+    <h2>Brightness</h2>
+    <input type="range" min="0" max="100" value="100" oninput="setBrightness(this.value)">
+
+    <h2>Screen Corner Colors</h2>
+
+    <div>
+        <div id="tl" class="colorbox"></div>
+        <div id="tr" class="colorbox"></div>
+    </div>
+
+    <div>
+        <div id="bl" class="colorbox"></div>
+        <div id="br" class="colorbox"></div>
+    </div>
+
+<script>
+async function setAmbient() {
+    await fetch("/mode?mode=ambient");
+}
+
+async function setBrightness(v) {
+    await fetch("/control?brightness=" + v);
+}
+
+function rgb(c) {
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+async function update() {
+    const res = await fetch("/data");
+    const d = await res.json();
+
+    document.getElementById("tl").style.background = rgb(d.ambient_tl);
+    document.getElementById("tr").style.background = rgb(d.ambient_tr);
+    document.getElementById("bl").style.background = rgb(d.ambient_bl);
+    document.getElementById("br").style.background = rgb(d.ambient_br);
+}
+
+setInterval(update, 100);
+</script>
+</body>
+</html>
