@@ -16,4 +16,5 @@ current = {
     "ambient_tr": [0, 0, 0],
     "ambient_bl": [0, 0, 0],
     "ambient_br": [0, 0, 0],
+    "ambient_pixels": [],
 }

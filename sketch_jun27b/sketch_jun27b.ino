@@ -5,21 +5,20 @@
 const char* ssid = "Jarvis-Hotspot";
 const char* password = "12345678";
 
-#define LED_PIN 3      // RX. Change to 1 for TX if needed
+#define LED_PIN 3
 #define NUM_LEDS 300
 
-Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_RGB + NEO_KHZ800);
+#define UDP_PORT 4210
 
+Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 WiFiUDP udp;
-const int UDP_PORT = 4210;
 
-void setZones(int bass, int mid, int treble) {
-  strip.clear();
+uint8_t packet[1000];
 
+void showSolid(int r, int g, int b) {
   for (int i = 0; i < NUM_LEDS; i++) {
-    strip.setPixelColor(i, strip.Color(bass, mid, treble));
+    strip.setPixelColor(i, strip.Color(r, g, b));
   }
-
   strip.show();
 }
 
@@ -27,13 +26,14 @@ void setup() {
   Serial.begin(115200);
 
   strip.begin();
-  strip.setBrightness(80);
+  strip.setBrightness(255);
   strip.show();
 
   WiFi.mode(WIFI_STA);
   WiFi.begin(ssid, password);
 
   Serial.print("Connecting");
+
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
@@ -44,53 +44,47 @@ void setup() {
   Serial.println(WiFi.localIP());
 
   udp.begin(UDP_PORT);
-  Serial.println("UDP ready");
+  Serial.println("UDP pixel receiver ready");
 }
 
 void loop() {
   int packetSize = udp.parsePacket();
 
-  if (packetSize) {
-    char packet[50];
-    int len = udp.read(packet, 50);
-    packet[len] = '\0';
+  if (!packetSize) return;
 
-    int bass, mid, treble;
-    if (packet[0] == 'A') {
-  int tlr,tlg,tlb,trr,trg,trb,brr,brg,brb,blr,blg,blb;
+  int len = udp.read(packet, sizeof(packet));
 
-  if (sscanf(packet, "A,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-      &tlr,&tlg,&tlb,
-      &trr,&trg,&trb,
-      &brr,&brg,&brb,
-      &blr,&blg,&blb) == 12) {
+  if (len <= 0) return;
 
-    int q = NUM_LEDS / 4;
+  // Full pixel packet: P + RGBRGBRGB...
+  if (packet[0] == 'P') {
+    int pixelCount = (len - 1) / 3;
+    if (pixelCount > NUM_LEDS) pixelCount = NUM_LEDS;
 
-    for (int i = 0; i < q; i++)
-      strip.setPixelColor(i, strip.Color(tlr,tlg,tlb));
+    for (int i = 0; i < pixelCount; i++) {
+      int index = 1 + i * 3;
 
-    for (int i = q; i < q*2; i++)
-      strip.setPixelColor(i, strip.Color(trr,trg,trb));
+      uint8_t r = packet[index];
+      uint8_t g = packet[index + 1];
+      uint8_t b = packet[index + 2];
 
-    for (int i = q*2; i < q*3; i++)
-      strip.setPixelColor(i, strip.Color(brr,brg,brb));
-
-    for (int i = q*3; i < NUM_LEDS; i++)
-      strip.setPixelColor(i, strip.Color(blr,blg,blb));
+      strip.setPixelColor(i, strip.Color(r, g, b));
+    }
 
     strip.show();
+    return;
   }
 
-  return;
-}
+  // Old music mode packet: r,g,b
+  packet[len] = '\0';
 
-    if (sscanf(packet, "%d,%d,%d", &bass, &mid, &treble) == 3) {
-      bass = constrain(bass, 0, 255);
-      mid = constrain(mid, 0, 255);
-      treble = constrain(treble, 0, 255);
+  int r, g, b;
 
-      setZones(bass, mid, treble);
-    }
+  if (sscanf((char*)packet, "%d,%d,%d", &r, &g, &b) == 3) {
+    r = constrain(r, 0, 255);
+    g = constrain(g, 0, 255);
+    b = constrain(b, 0, 255);
+
+    showSolid(r, g, b);
   }
 }

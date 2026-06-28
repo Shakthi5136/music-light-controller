@@ -6,6 +6,10 @@ from moods import MOODS
 from network import send_rgb
 from audio_engine import audio_loop
 from ambient_engine import ambient_loop
+import io
+import mss
+from PIL import Image
+from flask import Response
 
 app = Flask(__name__)
 
@@ -18,6 +22,10 @@ def home():
 @app.route("/ambient")
 def ambient():
     return render_template("ambient.html")
+
+@app.route("/calibrate")
+def calibrate():
+    return render_template("calibrate.html")    
 
 
 @app.route("/data")
@@ -50,6 +58,21 @@ def control():
         current["sensitivity"] = int(request.args.get("sensitivity"))
 
     return jsonify(current)
+
+@app.route("/screenshot")
+def screenshot():
+    with mss.mss() as sct:
+        monitor = sct.monitors[1]
+        img = sct.grab(monitor)
+
+        image = Image.frombytes("RGB", img.size, img.bgra, "raw", "BGRX")
+        image.thumbnail((900, 506))
+
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=70)
+        buffer.seek(0)
+
+        return Response(buffer.read(), mimetype="image/jpeg")
 
 
 @app.route("/test")

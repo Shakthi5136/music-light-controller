@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ambient Calibration</title>
+    <style>
+        body {
+            background:#0f0f0f;
+            color:white;
+            font-family:Arial;
+            text-align:center;
+        }
+
+        button {
+            padding:14px;
+            margin:8px;
+            font-size:17px;
+            border-radius:10px;
+            border:none;
+            cursor:pointer;
+            background:#222;
+            color:white;
+        }
+
+        .screen-wrap {
+            position:relative;
+            width:900px;
+            margin:25px auto;
+            border:2px solid #444;
+        }
+
+        #screen {
+            width:900px;
+            display:block;
+        }
+
+        .led {
+            position:absolute;
+            width:8px;
+            height:8px;
+            border-radius:3px;
+            background:black;
+            border:1px solid rgba(255,255,255,0.25);
+        }
+
+        .sample-box {
+            position:absolute;
+            border:1px solid rgba(255,255,255,0.15);
+            background:rgba(255,255,255,0.03);
+        }
+
+        .info {
+            color:#aaa;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Ambient Calibration</h1>
+
+    <button onclick="enableAmbient()">Enable Ambient</button>
+    <button onclick="location.href='/ambient'">Ambient Page</button>
+    <button onclick="location.href='/'">Music Page</button>
+
+    <p class="info">LED order: bottom-left → top-left → top-right → bottom-right</p>
+
+    <div class="screen-wrap" id="wrap">
+        <img id="screen" src="/screenshot">
+        <div id="overlay"></div>
+    </div>
+
+<script>
+const LEFT_LEDS = 75;
+const TOP_LEDS = 150;
+const RIGHT_LEDS = 75;
+
+const EDGE = 40;   // visual thickness only
+const wrap = document.getElementById("wrap");
+const screen = document.getElementById("screen");
+const overlay = document.getElementById("overlay");
+
+let leds = [];
+
+function rgb(c) {
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+async function enableAmbient() {
+    await fetch("/mode?mode=ambient");
+}
+
+function createDot(x, y, index) {
+    const dot = document.createElement("div");
+    dot.className = "led";
+    dot.style.left = x + "px";
+    dot.style.top = y + "px";
+    dot.title = "LED " + index;
+    overlay.appendChild(dot);
+    leds.push(dot);
+}
+
+function createBox(x, y, w, h) {
+    const box = document.createElement("div");
+    box.className = "sample-box";
+    box.style.left = x + "px";
+    box.style.top = y + "px";
+    box.style.width = w + "px";
+    box.style.height = h + "px";
+    overlay.appendChild(box);
+}
+
+function buildOverlay() {
+    overlay.innerHTML = "";
+    leds = [];
+
+    const W = screen.clientWidth;
+    const H = screen.clientHeight;
+
+    wrap.style.height = H + "px";
+
+    let index = 0;
+
+    // left side: bottom-left -> top-left
+    for (let i = 0; i < LEFT_LEDS; i++) {
+        const y = H - ((i + 0.5) / LEFT_LEDS) * H;
+        const x = 5;
+
+        createBox(0, y - H / LEFT_LEDS / 2, EDGE, H / LEFT_LEDS);
+        createDot(x, y, index);
+        index++;
+    }
+
+    // top side: top-left -> top-right
+    for (let i = 0; i < TOP_LEDS; i++) {
+        const x = ((i + 0.5) / TOP_LEDS) * W;
+        const y = 5;
+
+        createBox(x - W / TOP_LEDS / 2, 0, W / TOP_LEDS, EDGE);
+        createDot(x, y, index);
+        index++;
+    }
+
+    // right side: top-right -> bottom-right
+    for (let i = 0; i < RIGHT_LEDS; i++) {
+        const y = ((i + 0.5) / RIGHT_LEDS) * H;
+        const x = W - 12;
+
+        createBox(W - EDGE, y - H / RIGHT_LEDS / 2, EDGE, H / RIGHT_LEDS);
+        createDot(x, y, index);
+        index++;
+    }
+}
+
+async function update() {
+    screen.src = "/screenshot?t=" + Date.now();
+
+    const res = await fetch("/data");
+    const d = await res.json();
+
+    if (!d.ambient_pixels) return;
+
+    for (let i = 0; i < Math.min(d.ambient_pixels.length, leds.length); i++) {
+        const color = rgb(d.ambient_pixels[i]);
+        leds[i].style.background = color;
+        leds[i].style.boxShadow = `0 0 8px ${color}`;
+    }
+}
+
+screen.onload = buildOverlay;
+
+setInterval(update, 250);
+</script>
+</body>
+</html>
